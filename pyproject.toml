@@ -1,6 +1,6 @@
 [project]
 name = "aviationstack-mcp"
-version = "1.8.1"
+version = "1.9.0"
 description = "MCP server for the AviationStack API: real-time flight status, airport schedules, airlines and aircraft data."
 readme = "README.md"
 authors = [
