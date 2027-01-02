@@ -1,20 +1,26 @@
 [project]
 name = "aviationstack-mcp"
 version = "1.8.1"
-description = "An MCP server using the AviationStack API to fetch real-time flight data including airline flights, airport schedules, future flights and aircraft types"
+description = "MCP server for the AviationStack API: real-time flight status, airport schedules, airlines and aircraft data."
 readme = "README.md"
 authors = [
     { name = "Pradumna Saraf", email = "pradumnasaraf@gmail.com" }
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "mcp[cli]>=1.10.1,<2",
+    "mcp[cli]>=2.4.1,<3",
     "requests",
     "pydantic>=2.0"
 ]
 keywords = [
     "mcp",
+    "mcp-server",
     "model-context-protocol",
+    "aviationstack",
+    "aviation",
+    "flights",
+    "flight-status",
+    "flight-tracking",
     "ai",
     "llm",
     "server",
