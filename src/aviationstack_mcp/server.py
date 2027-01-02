@@ -7,10 +7,12 @@ import random
 import re
 from collections.abc import Callable
 from datetime import datetime
+from importlib.metadata import PackageNotFoundError, version
 from typing import Annotated, Any
 
 import requests
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 CONFIG_SCHEMA = {
@@ -34,26 +36,23 @@ MCP_INSTRUCTIONS = (
 )
 
 
-def create_mcp_server() -> FastMCP:
-    """Create FastMCP with compatibility for versions lacking config_schema."""
-    mcp_kwargs: dict[str, Any] = {
-        "instructions": MCP_INSTRUCTIONS,
-        "config_schema": CONFIG_SCHEMA,
-    }
+def server_version() -> str:
+    """Return the installed package version, reported to clients in serverInfo."""
     try:
-        return FastMCP(  # pylint: disable=unexpected-keyword-arg
-            "Aviationstack MCP", **mcp_kwargs
-        )
-    except TypeError as exc:
-        if "config_schema" not in str(exc):
-            raise
-        mcp_kwargs.pop("config_schema", None)
-        return FastMCP(  # pylint: disable=unexpected-keyword-arg
-            "Aviationstack MCP", **mcp_kwargs
-        )
+        return version("aviationstack-mcp")
+    except PackageNotFoundError:
+        return "0.0.0"
 
 
-mcp = create_mcp_server()
+mcp = MCPServer(
+    "Aviationstack MCP",
+    version=server_version(),
+    instructions=MCP_INSTRUCTIONS,
+)
+
+# Every tool only reads from the external Aviationstack API. The destructive and
+# idempotent hints only apply to tools that are not read-only, so they are left unset.
+READ_ONLY_HINTS = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
 API_BASE_URL = "https://api.aviationstack.com/v1"
 
@@ -1014,6 +1013,8 @@ def list_taxes(limit: int = 10, offset: int = 0, search: str = "") -> str:
 
 @mcp.tool(
     name="get_flight_status",
+    title="Get Flight Status",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Look up one specific flight by its IATA flight number, for the current day "
         "or a given date. Returns flight status plus scheduled, estimated and actual "
@@ -1048,6 +1049,8 @@ def get_flight_status_tool(
 
 @mcp.tool(
     name="flights_with_airline",
+    title="Flights by Airline",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return live flights for one airline, optionally narrowed to a single flight "
         "status. Returns flight number, airline, departure and arrival airports with "
@@ -1085,6 +1088,8 @@ def flights_with_airline_tool(
 
 @mcp.tool(
     name="historical_flights_by_date",
+    title="Historical Flights by Date",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return flights that already operated on a past date, with optional airline "
         "and route filters. Returns flight date, status, flight number, airline, and "
@@ -1133,6 +1138,8 @@ def historical_flights_by_date_tool(
 
 @mcp.tool(
     name="flight_arrival_departure_schedule",
+    title="Airport Arrivals and Departures Today",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return today's arrival or departure board for an airport, optionally "
         "filtered by airline name. Returns airline, flight number, scheduled, "
@@ -1168,6 +1175,8 @@ def flight_arrival_departure_schedule_tool(
 
 @mcp.tool(
     name="future_flights_arrival_departure_schedule",
+    title="Future Airport Schedule",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return the scheduled arrival or departure board for an airport on a specific "
         "future date. Covers any date from tomorrow through about 12 months ahead, "
@@ -1217,6 +1226,8 @@ def future_flights_arrival_departure_schedule_tool(
 
 @mcp.tool(
     name="random_aircraft_type",
+    title="Random Aircraft Types",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return a random sample of aircraft types from the Aviationstack reference "
         "catalog. Each record has aircraft_name and iata_code. Records are drawn from "
@@ -1236,6 +1247,8 @@ def random_aircraft_type_tool(
 
 @mcp.tool(
     name="random_airplanes_detailed_info",
+    title="Random Airplanes",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return a random sample of individual airplanes from the reference catalog. "
         "Each record has model name and code, series, production line, registration "
@@ -1260,6 +1273,8 @@ def random_airplanes_detailed_info_tool(
 
 @mcp.tool(
     name="random_countries_detailed_info",
+    title="Random Countries",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return a random sample of countries from the reference catalog. Each record "
         "has country name, capital, continent, ISO2, ISO3 and numeric ISO codes, FIPS "
@@ -1284,6 +1299,8 @@ def random_countries_detailed_info_tool(
 
 @mcp.tool(
     name="random_cities_detailed_info",
+    title="Random Cities",
+    annotations=READ_ONLY_HINTS,
     description=(
         "Return a random sample of cities from the reference catalog. Each record has "
         "city name, IATA code, country ISO2, latitude, longitude, timezone, GMT "
@@ -1304,6 +1321,8 @@ def random_cities_detailed_info_tool(
 
 @mcp.tool(
     name="list_airports",
+    title="List Airports",
+    annotations=READ_ONLY_HINTS,
     description=(
         "List airports from the reference catalog, one page at a time, with optional "
         "text search. Each record has airport name, IATA and ICAO codes, city IATA "
@@ -1332,6 +1351,8 @@ def list_airports_tool(
 
 @mcp.tool(
     name="list_airlines",
+    title="List Airlines",
+    annotations=READ_ONLY_HINTS,
     description=(
         "List airlines from the reference catalog, one page at a time, with optional "
         "text search. Each record has airline name, IATA and ICAO codes, callsign, "
@@ -1360,6 +1381,8 @@ def list_airlines_tool(
 
 @mcp.tool(
     name="list_routes",
+    title="List Routes",
+    annotations=READ_ONLY_HINTS,
     description=(
         "List scheduled routes, one page at a time, filtered by any combination of "
         "airline, departure airport and arrival airport. Each record has airline IATA "
@@ -1403,6 +1426,8 @@ def list_routes_tool(
 
 @mcp.tool(
     name="list_taxes",
+    title="List Aviation Taxes",
+    annotations=READ_ONLY_HINTS,
     description=(
         "List aviation taxes from the reference catalog, one page at a time, with "
         "optional text search. Each record has tax id, tax name and the associated "

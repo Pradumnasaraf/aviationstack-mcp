@@ -1,9 +1,11 @@
 """Unit tests for MCP server helpers and tool wrappers."""
 # pylint: disable=protected-access
 
+import asyncio
 import json
 import os
 import unittest
+from importlib.metadata import PackageNotFoundError, version
 from unittest.mock import patch
 
 from aviationstack_mcp import server
@@ -490,29 +492,35 @@ class ReferenceListingTests(unittest.TestCase):
         self.assertEqual(parsed["data"][0]["flight_date"], "2026-03-01")
 
 
-class ServerConstructionTests(unittest.TestCase):
-    """Server creation degrades gracefully on older FastMCP releases."""
+class ServerVersionTests(unittest.TestCase):
+    """The server reports its own package version to clients."""
 
-    def test_create_mcp_server_falls_back_when_config_schema_is_unsupported(self):
-        """Server creation should retry without config_schema on older FastMCP versions."""
-        call_kwargs = []
+    def test_server_reports_installed_package_version(self):
+        """serverInfo.version should be the aviationstack-mcp package version."""
+        self.assertEqual(server.mcp.version, version("aviationstack-mcp"))
 
-        def fake_fastmcp(_name, **kwargs):
-            call_kwargs.append(kwargs.copy())
-            if "config_schema" in kwargs:
-                raise TypeError(
-                    "FastMCP.__init__() got an unexpected keyword argument "
-                    "'config_schema'"
-                )
-            return object()
+    def test_server_version_falls_back_when_package_is_not_installed(self):
+        """A bare source checkout should still start with a placeholder version."""
+        with patch(
+            "aviationstack_mcp.server.version",
+            side_effect=PackageNotFoundError("aviationstack-mcp"),
+        ):
+            self.assertEqual(server.server_version(), "0.0.0")
 
-        with patch("aviationstack_mcp.server.FastMCP", side_effect=fake_fastmcp):
-            result = server.create_mcp_server()
 
-        self.assertIsNotNone(result)
-        self.assertEqual(len(call_kwargs), 2)
-        self.assertIn("config_schema", call_kwargs[0])
-        self.assertNotIn("config_schema", call_kwargs[1])
+class ToolMetadataTests(unittest.TestCase):
+    """Every tool advertises a display title and read-only hints to clients."""
+
+    def test_every_tool_has_title_and_read_only_hints(self):
+        """Clients show the title and can treat every tool as read-only."""
+        tools = asyncio.run(server.mcp.list_tools())
+        self.assertEqual(len(tools), 13)
+        for tool in tools:
+            with self.subTest(tool=tool.name):
+                self.assertTrue(tool.title)
+                self.assertIsNotNone(tool.annotations)
+                self.assertTrue(tool.annotations.read_only_hint)
+                self.assertTrue(tool.annotations.open_world_hint)
 
 
 class MissingApiKeyTests(unittest.TestCase):

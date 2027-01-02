@@ -20,7 +20,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CARD_PATH = REPO_ROOT / ".well-known" / "mcp" / "server-card.json"
 
 DESCRIPTION = (
-    "MCP server for Aviationstack flight, schedule, and aviation reference data."
+    "MCP server for the AviationStack API: real-time flight status, airport "
+    "schedules, airlines and aircraft data."
 )
 
 
@@ -36,14 +37,14 @@ async def _build_card() -> dict:
             "name": resource.name,
             "uri": str(resource.uri),
             "description": resource.description,
-            "mimeType": resource.mimeType,
+            "mimeType": resource.mime_type,
         }
         for resource in resources
     ]
     resource_entries += [
         {
             "name": template.name,
-            "uriTemplate": template.uriTemplate,
+            "uriTemplate": template.uri_template,
             "description": template.description,
         }
         for template in templates
@@ -56,9 +57,11 @@ async def _build_card() -> dict:
             "description": DESCRIPTION,
             "configSchema": CONFIG_SCHEMA,
         },
-        "tools": [tool.model_dump(exclude_none=True) for tool in tools],
+        "tools": [tool.model_dump(by_alias=True, exclude_none=True) for tool in tools],
         "resources": resource_entries,
-        "prompts": [prompt.model_dump(exclude_none=True) for prompt in prompts],
+        "prompts": [
+            prompt.model_dump(by_alias=True, exclude_none=True) for prompt in prompts
+        ],
     }
 
 
